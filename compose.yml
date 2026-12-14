@@ -1,0 +1,35 @@
+name: youtube-cleaner
+
+services:
+  youtube-cleaner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: youtube-cleaner:latest
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TMPDIR: /tmp
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    user: "10001:10001"
+    # Optional for local debugging; probes use the container-internal port.
+    # ports:
+    #   - "127.0.0.1:8080:8080"
+    mem_limit: 256m
+    cpus: 0.50
+    pids_limit: 128
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
