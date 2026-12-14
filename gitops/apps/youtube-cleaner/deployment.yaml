@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: youtube-cleaner
+  labels:
+    app.kubernetes.io/name: youtube-cleaner
+    app.kubernetes.io/component: bot
+spec:
+  # Exactly one instance: two bots would post duplicate corrections.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    # Do not run old and new pods at the same time.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: youtube-cleaner
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: youtube-cleaner
+        app.kubernetes.io/component: bot
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: youtube-cleaner
+          # TODO: replace with the image and immutable tag/digest produced by
+          # your CI pipeline.
+          image: ghcr.io/your-org/youtube-cleaner:0.1.0
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: youtube-cleaner-config
+            - secretRef:
+                name: youtube-cleaner-secrets
+          ports:
+            - name: health
+              containerPort: 8080
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi

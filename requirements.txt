@@ -1,0 +1,5 @@
+# Direct runtime dependencies. The Docker build uses requirements.lock, which
+# pins the complete dependency tree.
+discord.py==2.7.1
+matrix-nio==0.26.0
+python-dotenv==1.2.4

@@ -1,2 +1,287 @@
-# discord-matrix-link-cleaner
-Hook into your Messaging Server and remove Tracking from postet Links
+# YouTube Link Cleaner for Discord and Matrix
+
+A small, stateless container that watches Discord channels and Matrix rooms,
+detects YouTube links, removes tracking parameters, and posts a cleaned version.
+It uses an allow-list of functional query parameters, so `v`, `list`, `index`,
+`t`, `start` and `listType` survive while `si`, `feature`, `utm_*` and other
+noise is removed.
+
+There is no database, no YouTube API access and no persisted message content.
+
+## Behaviour
+
+Examples:
+
+```text
+https://www.youtube.com/watch?v=ABC123&utm_source=discord&si=XYZ987&feature=shared
+-> https://www.youtube.com/watch?v=ABC123
+
+https://youtu.be/ABC123?si=XYZ987
+-> https://youtu.be/ABC123
+```
+
+Supported hosts are exact matches only:
+
+- `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com`
+- `youtube-nocookie.com`, `www.youtube-nocookie.com`
+- `youtu.be` (one path segment)
+
+Supported content paths are `/watch`, `/playlist`, `/shorts/<id>`,
+`/embed/<id>`, `/live/<id>` and `/clip/<id>`. Unknown YouTube paths and all
+non-YouTube URLs are left untouched. Multiple links per message are supported.
+
+The cleaner keeps the original parameter order and leaves already-clean URLs
+byte-for-byte unchanged. Fragments such as `#t=30` are preserved. Look-alike
+hosts, userinfo tricks, non-standard ports, malformed URLs and other URL
+schemes are rejected without raising an exception.
+
+## Important API limitation: editing foreign messages
+
+Neither platform lets a bot edit a message written by someone else:
+
+- **Discord** only allows the original author to edit a message. `Manage
+  Messages` allows deleting other users' messages, but not editing them.
+- **Matrix** only accepts an `m.replace` edit from the original sender.
+  Moderators can redact foreign events, but cannot edit them.
+
+The adapters therefore implement a configurable fallback:
+
+| Action | Discord | Matrix | Default |
+| --- | --- | --- | --- |
+| `reply` | Replies with the cleaned link(s), no ping | Replies with the cleaned link(s) | yes |
+| `repost` | Posts a cleaned copy, then deletes the original (needs `Manage Messages`) | Posts a cleaned copy, then redacts the original (needs a moderator power level) | no |
+| `off` | Detect and log only (IDs, no content) | Detect and log only (IDs, no content) | no |
+
+`repost` is destructive: it changes authorship, can lose attachments (Discord)
+and needs elevated permissions. Use it only if that behaviour is explicitly
+wanted. The default `reply` leaves the original untouched.
+
+## Project layout
+
+```text
+.
+├── src/linkcleaner/
+│   ├── main.py
+│   ├── config.py
+│   ├── health.py
+│   ├── logging_setup.py
+│   ├── cleaner/youtube.py
+│   └── adapters/
+│       ├── discord_adapter.py
+│       └── matrix_adapter.py
+├── tests/
+├── Dockerfile
+├── compose.yml
+├── requirements.txt        # direct dependencies
+├── requirements.lock       # full pinned runtime tree used by Docker
+├── requirements-dev.txt
+├── .env.example
+└── gitops/apps/youtube-cleaner/
+    ├── deployment.yaml
+    ├── configmap.yaml
+    ├── externalsecret.yaml
+    └── kustomization.yaml
+```
+
+The proposed folder name `src/discord/` is deliberately not used: a top-level
+package called `discord` would shadow the `discord.py` library. The cleaner is
+platform-independent and lives in `linkcleaner.cleaner.youtube`.
+
+## Quick start with Docker Compose
+
+```bash
+cp .env.example .env
+# Edit .env: tokens, Matrix homeserver/user, actions
+docker compose up -d --build
+docker compose logs -f
+```
+
+The image runs as UID/GID `10001`, with a read-only root filesystem, dropped
+capabilities, `no-new-privileges` and a 256 MiB memory limit in Compose.
+Health checks use the container-internal HTTP endpoint.
+
+To expose the health endpoint locally for debugging, uncomment the `ports`
+block in `compose.yml` and open <http://127.0.0.1:8080/status>.
+
+## Local development
+
+Python 3.12 is used by the container.
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest
+```
+
+Run locally:
+
+```bash
+cp .env.example .env
+# Windows
+$env:PYTHONPATH = "src"
+python -m linkcleaner
+
+# Linux/macOS
+PYTHONPATH=src python -m linkcleaner
+```
+
+The app loads `.env` from the working directory for local development; existing
+environment variables take precedence. Docker Compose and Kubernetes inject
+environment variables directly.
+
+After changing `requirements.txt`, regenerate `requirements.lock` from a clean
+virtual environment (`pip freeze`) so the container continues to use the pinned
+runtime tree.
+
+## Discord setup
+
+1. Create an application and bot in the Discord Developer Portal.
+2. Enable the privileged **Message Content Intent** under *Bot -> Privileged
+   Gateway Intents*. Without it the bot receives empty message content.
+3. Invite the bot with the `bot` scope and these channel permissions:
+   - View Channels
+   - Send Messages
+   - Read Message History
+   - Send Messages in Threads (if threads should be covered)
+   - Manage Messages only for `DISCORD_ACTION=repost`
+4. Set `DISCORD_TOKEN` through `.env` or a Kubernetes Secret.
+
+No Members or Presence privileged intents are requested. The bot ignores its own
+messages and all other bot/webhook messages to avoid loops. Only new messages
+are processed; edited Discord messages are not re-processed.
+
+## Matrix setup
+
+1. Create a dedicated Matrix account for the bot.
+2. Invite it to the rooms it should watch. The bot does not auto-join rooms.
+3. Prefer an access token (`MATRIX_ACCESS_TOKEN`). Password login is supported
+   as a fallback, but without a stable `MATRIX_DEVICE_ID` every restart creates
+   a new device. An access token avoids device accumulation.
+4. Set `MATRIX_USER` to the full MXID, for example
+   `@youtube-cleaner:example.org`.
+
+The bot ignores its own events and already-edited events (`m.replace` /
+`m.new_content`). On the first sync it skips events older than process start,
+so a restart does not repost corrections for the recent backlog. This avoids
+persistence but also means links posted while the bot was offline are not
+corrected.
+
+**End-to-end encrypted rooms are not supported.** `matrix-nio` is installed
+without E2EE dependencies and no cryptographic store is created. The bot only
+sees unencrypted `m.room.message` events.
+
+For `MATRIX_ACTION=repost`, the bot needs a power level that allows redacting
+other users' events (normally moderator level). If redaction fails, the cleaned
+copy is already posted and the original remains.
+
+## Configuration
+
+All settings are environment variables. At least one platform must be enabled.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `DISCORD_ENABLED` | `false` | Enable the Discord adapter |
+| `DISCORD_TOKEN` | empty | Bot token; required when Discord is enabled |
+| `DISCORD_ACTION` | `reply` | `reply`, `repost` or `off` |
+| `MATRIX_ENABLED` | `false` | Enable the Matrix adapter |
+| `MATRIX_HOMESERVER` | empty | Base URL, for example `https://matrix.example.org` |
+| `MATRIX_USER` | empty | Full MXID, for example `@cleaner:example.org` |
+| `MATRIX_ACCESS_TOKEN` | empty | Recommended Matrix credential |
+| `MATRIX_PASSWORD` | empty | Alternative to an access token |
+| `MATRIX_DEVICE_ID` | empty | Optional stable device ID for password login |
+| `MATRIX_DEVICE_NAME` | `youtube-cleaner` | Device display name |
+| `MATRIX_ACTION` | `reply` | `reply`, `repost` or `off` |
+| `MATRIX_SYNC_TIMEOUT_MS` | `30000` | Matrix long-poll timeout (1000-300000 ms) |
+| `HEALTH_HOST` | `0.0.0.0` | Health endpoint bind address |
+| `HEALTH_PORT` | `8080` | Health endpoint port |
+| `LOG_LEVEL` | `INFO` | Application log level |
+
+Secrets are read only from the environment. `Settings` hides token/password
+fields from its `repr`, and the logging filter redacts configured secrets,
+`access_token` query values and bearer tokens. Message bodies are never logged.
+
+## Health and status
+
+- `GET /healthz` - liveness; HTTP 200 while the process is running.
+- `GET /readyz` - readiness; HTTP 200 only when every enabled adapter is ready.
+- `GET /status` - JSON with version, uptime and per-platform readiness. It
+  contains no secrets or message content.
+
+The Docker image contains a `HEALTHCHECK`; Kubernetes probes use the same
+endpoints.
+
+## Kubernetes / GitOps
+
+This repository did not contain an existing GitOps layout when the manifests
+were created. The files under `gitops/apps/youtube-cleaner/` are therefore
+standalone and intentionally make no assumptions about namespace, Argo CD or
+Flux conventions. Copy or merge the directory into the existing repository and
+adapt it there.
+
+Before applying:
+
+1. Replace the image in `deployment.yaml` with the image/tag or digest built by
+   your CI pipeline.
+2. Set the real homeserver and MXID in `configmap.yaml`.
+3. Set the External Secrets store name in `externalsecret.yaml`; use
+   `ClusterSecretStore` or a namespaced `SecretStore` as appropriate.
+4. Create the remote secret named `youtube-cleaner` with `DISCORD_TOKEN` and
+   `MATRIX_ACCESS_TOKEN` (or replace the token entry with `MATRIX_PASSWORD`).
+5. Add the namespace through your existing overlay. The manifests intentionally
+   omit `metadata.namespace`.
+6. `kustomization.yaml` is included as a convenience. If the existing GitOps
+   repository already manages the app with its own kustomization, integrate the
+   three resources there instead.
+
+Notes:
+
+- The `ExternalSecret` uses `external-secrets.io/v1` (ESO >= 0.17). On older
+  installations change it to `external-secrets.io/v1beta1`.
+- If External Secrets is not used, remove `externalsecret.yaml` and provide a
+  plain Secret named `youtube-cleaner-secrets` through your normal mechanism.
+  Never commit that Secret.
+- `replicas: 1` and the `Recreate` strategy are deliberate: two bot instances
+  would post duplicate corrections.
+- Secret or ConfigMap changes do not update environment variables in a running
+  pod. Restart the Deployment after changing tokens or settings (or use a
+  reloader controller).
+- The container runs non-root, with a read-only root filesystem, all
+  capabilities dropped, `seccompProfile: RuntimeDefault` and a small writable
+  `/tmp` `emptyDir`.
+- No Service, Ingress or database is required. Probes talk to the pod-local
+  health endpoint.
+
+## Tests and quality
+
+```bash
+pytest
+ruff check src tests
+```
+
+The test suite covers normal watch URLs, `youtu.be`, removal of `si`, `utm_*`
+and `feature`, preservation of playlist/start parameters, multiple links,
+non-YouTube URLs, malformed input, idempotence, path handling, look-alike
+domains, HTML-escaped Matrix bodies, configuration validation and the health
+endpoints.
+
+## Security and privacy decisions
+
+- No database, no persistent message state, no YouTube metadata requests.
+- Exact host allow-list; suffix/typo domains are not modified.
+- Query parameters use an allow-list rather than a block-list.
+- URLs are parsed with `urllib.parse`; malformed values are returned unchanged.
+- Message content is never written to logs by the application; logs contain
+  message/event IDs, channel/room IDs and error status codes only.
+- Tokens and passwords are never logged and are filtered from log messages.
+- Secrets belong in `.env` locally or a secret manager/External Secrets in
+  Kubernetes. `.env` is ignored by Git and excluded from the Docker context.
+- The container runs unprivileged and with a minimal, pinned dependency tree.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+Phase-by-phase notes and remaining limitations are in
+[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md).

@@ -1,0 +1,29 @@
+# Generated with: python -m pip freeze
+# Runtime dependency tree for Python 3.12. Regenerate after updating
+# requirements.txt.
+aiofiles==25.1.0
+aiohappyeyeballs==2.7.1
+aiohttp==3.14.5
+aiohttp_socks==0.12.0
+aiosignal==1.4.0
+attrs==26.1.0
+discord.py==2.7.1
+frozenlist==1.8.0
+h11==0.16.0
+h2==4.4.1
+hpack==4.2.0
+hyperframe==6.1.0
+idna==3.22
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+matrix-nio==0.26.0
+multidict==7.2.1
+propcache==0.5.4
+pycryptodome==4.8.0
+python-dotenv==1.2.4
+python-socks==3.2.2
+referencing==0.37.0
+rpds-py==2026.9.1
+typing_extensions==4.16.0
+unpaddedbase64==2.1.0
+yarl==1.25.1
