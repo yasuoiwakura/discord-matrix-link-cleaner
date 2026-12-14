@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: youtube-cleaner-config
+  labels:
+    app.kubernetes.io/name: youtube-cleaner
+data:
+  DISCORD_ENABLED: "true"
+  DISCORD_ACTION: "reply"
+
+  MATRIX_ENABLED: "true"
+  MATRIX_HOMESERVER: "https://matrix.example.org"
+  MATRIX_USER: "@youtube-cleaner:example.org"
+  MATRIX_DEVICE_NAME: "youtube-cleaner"
+  MATRIX_ACTION: "reply"
+  MATRIX_SYNC_TIMEOUT_MS: "30000"
+
+  HEALTH_HOST: "0.0.0.0"
+  HEALTH_PORT: "8080"
+  LOG_LEVEL: "INFO"
