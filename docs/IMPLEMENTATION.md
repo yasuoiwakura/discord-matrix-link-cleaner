@@ -61,8 +61,12 @@ Required before rollout:
 
 1. Make the GHCR package public or add an image pull secret; the `deploy`
    branch pins the image by digest (see Phase 5).
-2. Set the real Matrix homeserver and MXID in `configmap.yaml`.
-3. Set the External Secrets store name and remote secret properties.
+2. The ConfigMap enables Discord only. Before enabling the planned Matrix
+   adapter, validate it and set the real homeserver and MXID in
+   `configmap.yaml`.
+3. Set the External Secrets store name and remote secret properties. Only
+   `DISCORD_TOKEN` is required by default; add the Matrix credential when the
+   adapter is enabled.
 4. Integrate the directory into the existing GitOps namespace/overlay.
 
 ## Phase 5 - CI/CD
@@ -81,6 +85,9 @@ Required before rollout:
 
 ## Open points and deliberate limitations
 
+- The Matrix adapter is **planned/preview**: it is implemented and unit-tested,
+  but it has not been validated end-to-end against a real homeserver. Discord is
+  the tested platform and is enabled by default in the manifests.
 - Matrix end-to-end encrypted rooms are not supported. No E2EE dependencies or
   crypto store are included.
 - `repost` modes are destructive and need elevated permissions. `reply` is the
