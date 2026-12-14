@@ -30,6 +30,7 @@ COPY --chown=10001:10001 src /app/src
 
 LABEL org.opencontainers.image.title="youtube-cleaner" \
       org.opencontainers.image.description="Removes YouTube tracking parameters in Discord and Matrix messages" \
+      org.opencontainers.image.source="https://github.com/yasuoiwakura/discord-matrix-link-cleaner" \
       org.opencontainers.image.licenses="MIT"
 
 USER 10001:10001

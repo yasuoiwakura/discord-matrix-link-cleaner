@@ -59,11 +59,25 @@ Prepared, but not applied to a cluster:
 
 Required before rollout:
 
-1. Build and publish the image; replace the image reference in
-   `deployment.yaml` (prefer an immutable digest).
+1. Make the GHCR package public or add an image pull secret; the `deploy`
+   branch pins the image by digest (see Phase 5).
 2. Set the real Matrix homeserver and MXID in `configmap.yaml`.
 3. Set the External Secrets store name and remote secret properties.
 4. Integrate the directory into the existing GitOps namespace/overlay.
+
+## Phase 5 - CI/CD
+
+- `.github/workflows/docker.yml` runs `ruff` and `pytest`, builds the image and
+  publishes it to GHCR. It uses the ephemeral `GITHUB_TOKEN`; no repository
+  secrets are required.
+- Tags: `dev` for the dev branch, `main` and `latest` for main, semver tags on
+  `v*` releases and an immutable `sha-*` tag for every build.
+- Pull requests build without pushing.
+- Every push to `main` creates or updates the generated `deploy` branch and
+  pins the new image by digest in `gitops/apps/youtube-cleaner/deployment.yaml`.
+- Actions are pinned to full commit SHAs and updated by Dependabot. The Python
+  base image uses the moving `3.12-slim-bookworm` tag and is pulled on every
+  build. Only `linux/amd64` is built.
 
 ## Open points and deliberate limitations
 
