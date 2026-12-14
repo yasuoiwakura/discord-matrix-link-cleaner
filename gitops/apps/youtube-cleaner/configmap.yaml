@@ -8,12 +8,15 @@ data:
   DISCORD_ENABLED: "true"
   DISCORD_ACTION: "reply"
 
-  MATRIX_ENABLED: "true"
-  MATRIX_HOMESERVER: "https://matrix.example.org"
-  MATRIX_USER: "@youtube-cleaner:example.org"
-  MATRIX_DEVICE_NAME: "youtube-cleaner"
-  MATRIX_ACTION: "reply"
-  MATRIX_SYNC_TIMEOUT_MS: "30000"
+  # Matrix adapter is planned/preview: it has not been tested against a real
+  # homeserver yet. Enable it only after validating the adapter and replacing
+  # these placeholders with real values.
+  MATRIX_ENABLED: "false"
+  # MATRIX_HOMESERVER: "https://matrix.example.org"
+  # MATRIX_USER: "@youtube-cleaner:example.org"
+  # MATRIX_DEVICE_NAME: "youtube-cleaner"
+  # MATRIX_ACTION: "reply"
+  # MATRIX_SYNC_TIMEOUT_MS: "30000"
 
   HEALTH_HOST: "0.0.0.0"
   HEALTH_PORT: "8080"

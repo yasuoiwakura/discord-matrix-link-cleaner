@@ -20,6 +20,18 @@ spec:
       labels:
         app.kubernetes.io/name: youtube-cleaner
         app.kubernetes.io/component: bot
+      annotations:
+        # GitOps UI hint only. The Secret is created out of band (or by the
+        # ExternalSecret) and is not part of this manifest.
+        example.com/required-secrets: "youtube-cleaner-secrets"
+        # Concrete example. The k8s-apps deployment uses namespace
+        # `youtube-cleaner`; replace <namespace> if yours differs.
+        #
+        #   kubectl -n <namespace> create secret generic youtube-cleaner-secrets \
+        #     --from-literal=DISCORD_TOKEN='<discord-bot-token>' \
+        #     --dry-run=client -o yaml | kubectl apply -n <namespace> -f -
+        #
+        #   kubectl -n <namespace> rollout restart deploy/youtube-cleaner
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 30
@@ -34,11 +46,30 @@ spec:
         - name: youtube-cleaner
           # CI pins this to the immutable image digest on the deploy branch.
           # On main it is a readable fallback.
-          image: ghcr.io/yasuoiwakura/discord-matrix-link-cleaner@sha256:79e933dbb67c6e27e65e2ed9c20fefe17b6952754947006e447dc1197c09576e
+          image: ghcr.io/yasuoiwakura/discord-matrix-link-cleaner@sha256:f580d50fdcea4cfa16fc038a789407e2eadb1bc043e9a244503c1b6c953f8b42
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
                 name: youtube-cleaner-config
+            # Required keys:
+            #   DISCORD_TOKEN
+            #   MATRIX_ACCESS_TOKEN (or MATRIX_PASSWORD) only when the planned
+            #   Matrix adapter is enabled.
+            #
+            # Discord only (Matrix disabled), namespace `youtube-cleaner`:
+            #   kubectl -n youtube-cleaner create secret generic youtube-cleaner-secrets \
+            #     --from-literal=DISCORD_TOKEN='<discord-bot-token>' \
+            #     --dry-run=client -o yaml | kubectl apply -n youtube-cleaner -f -
+            #
+            # Discord + Matrix:
+            #   kubectl -n youtube-cleaner create secret generic youtube-cleaner-secrets \
+            #     --from-literal=DISCORD_TOKEN='<discord-bot-token>' \
+            #     --from-literal=MATRIX_ACCESS_TOKEN='<matrix-access-token>' \
+            #     --dry-run=client -o yaml | kubectl apply -n youtube-cleaner -f -
+            #
+            # Use MATRIX_PASSWORD instead of MATRIX_ACCESS_TOKEN for password
+            # login. Restart after changing the Secret:
+            #   kubectl -n youtube-cleaner rollout restart deploy/youtube-cleaner
             - secretRef:
                 name: youtube-cleaner-secrets
           ports:
