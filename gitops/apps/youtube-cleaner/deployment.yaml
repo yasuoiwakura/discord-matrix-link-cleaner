@@ -46,7 +46,7 @@ spec:
         - name: youtube-cleaner
           # CI pins this to the immutable image digest on the deploy branch.
           # On main it is a readable fallback.
-          image: ghcr.io/yasuoiwakura/discord-matrix-link-cleaner@sha256:f580d50fdcea4cfa16fc038a789407e2eadb1bc043e9a244503c1b6c953f8b42
+          image: ghcr.io/yasuoiwakura/discord-matrix-link-cleaner@sha256:d17248f7a41d891b8e294b5ce2bb0781feb4de05b75454856cc13e19fd28002e
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
