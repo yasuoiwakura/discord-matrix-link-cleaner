@@ -89,6 +89,10 @@ Supported content paths are `/watch`, `/playlist`, `/shorts/<id>`,
 `/embed/<id>`, `/live/<id>` and `/clip/<id>`. Unknown YouTube paths and all
 non-YouTube URLs are left untouched. Multiple links per message are supported.
 
+Replies are a newline-separated bullet list of cleaned links with an optional
+header line controlled by `REPLY_HEADER`. Leave it empty to show only the links,
+or set a custom line such as `REPLY_HEADER=f*ck tracking 😊`.
+
 The cleaner keeps the original parameter order and leaves already-clean URLs
 byte-for-byte unchanged. Fragments such as `#t=30` are preserved. Look-alike
 hosts, userinfo tricks, non-standard ports, malformed URLs and other URL
@@ -185,6 +189,7 @@ Matrix settings apply only when `MATRIX_ENABLED=true` (planned adapter).
 
 | Variable | Default | Description |
 | --- | --- | --- |
+| `REPLY_HEADER` | empty | Optional line above the cleaned links; empty = disabled, for example `f*ck tracking 😊` |
 | `DISCORD_ENABLED` | `false` | Enable the Discord adapter |
 | `DISCORD_TOKEN` | empty | Bot token; required when Discord is enabled |
 | `DISCORD_ACTION` | `reply` | `reply`, `repost` or `off` |
@@ -424,7 +429,7 @@ pytest
 ruff check src tests
 ```
 
-The suite has 51 tests covering normal watch URLs, `youtu.be`, removal of `si`,
+The suite has 54 tests covering normal watch URLs, `youtu.be`, removal of `si`,
 `utm_*` and `feature`, preservation of playlist/start parameters, multiple links,
 non-YouTube URLs, malformed input, idempotence, path handling, look-alike
 domains, HTML-escaped Matrix bodies, configuration validation and the health

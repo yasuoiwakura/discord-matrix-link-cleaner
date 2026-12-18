@@ -78,7 +78,7 @@ def test_reply_lists_cleaned_links_and_targets_event() -> None:
     assert len(fake.sent) == 1  # type: ignore[attr-defined]
     content = fake.sent[0]["content"]  # type: ignore[attr-defined]
     assert content["msgtype"] == "m.notice"
-    assert content["body"] == "Cleaned YouTube link:\n- https://youtu.be/ABC"
+    assert content["body"] == "- https://youtu.be/ABC"
     assert content["m.relates_to"]["m.in_reply_to"]["event_id"] == "$event:example.org"
 
 

@@ -29,11 +29,13 @@
 - Container and Compose files at the repository root.
 - Windows local launcher `start.bat`, which creates `.venv`, installs the
   pinned runtime dependencies, loads `.env` and starts the app.
+- Reply header is configurable via `REPLY_HEADER` (shared by Discord and
+  Matrix); empty disables the line above the cleaned links.
 - Kubernetes resources under `gitops/apps/youtube-cleaner/`.
 
 ## Phase 3 - Quality checks
 
-- `pytest`: 51 tests passing.
+- `pytest`: 54 tests passing.
 - Regression tests cover the `discord.py` event handler names (`on_ready`,
   `on_message`, ...): discord.py dispatches by exact method name, so an
   underscore-prefixed handler is never called.

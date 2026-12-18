@@ -201,7 +201,7 @@ class MatrixAdapter:
         event: RoomMessageText,
         result: CleanResult,
     ) -> None:
-        text, formatted_body = _build_cleaned_reply(result)
+        text, formatted_body = _build_cleaned_reply(result, self._config.reply_header)
         response = await self._client.room_send(
             room_id=room.room_id,
             message_type="m.room.message",
@@ -287,10 +287,10 @@ class MatrixAdapter:
         )
 
 
-def _build_cleaned_reply(result: CleanResult) -> tuple[str, str]:
-    urls = result.cleaned_urls
-    heading = "Cleaned YouTube link:" if len(urls) == 1 else "Cleaned YouTube links:"
-    text = heading + "\n" + "\n".join(f"- {url}" for url in urls)
+def _build_cleaned_reply(result: CleanResult, header: str = "") -> tuple[str, str]:
+    body = "\n".join(f"- {url}" for url in result.cleaned_urls)
+    header = header.strip()
+    text = f"{header}\n{body}" if header else body
     formatted_body = "<br>".join(html.escape(line) for line in text.splitlines())
     return text, formatted_body
 

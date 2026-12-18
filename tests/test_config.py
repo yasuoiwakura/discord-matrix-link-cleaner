@@ -21,9 +21,17 @@ def test_discord_only_configuration() -> None:
     assert settings.discord is not None
     assert settings.discord.token == "discord-secret"
     assert settings.discord.action is Action.REPLY
+    assert settings.discord.reply_header == ""
     assert settings.matrix is None
     assert settings.enabled_platforms == ("discord",)
     assert settings.secrets() == ("discord-secret",)
+
+
+def test_reply_header_is_shared_and_optional() -> None:
+    settings = Settings.from_mapping(base_env(REPLY_HEADER="f*ck tracking 😊"))
+
+    assert settings.discord is not None
+    assert settings.discord.reply_header == "f*ck tracking 😊"
 
 
 def test_matrix_token_configuration() -> None:

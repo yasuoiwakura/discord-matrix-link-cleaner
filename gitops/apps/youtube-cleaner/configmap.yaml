@@ -5,6 +5,10 @@ metadata:
   labels:
     app.kubernetes.io/name: youtube-cleaner
 data:
+  # Optional line shown above the cleaned links; empty disables it.
+  # Example: "f*ck tracking - use this link 😊"
+  REPLY_HEADER: ""
+
   DISCORD_ENABLED: "true"
   DISCORD_ACTION: "reply"
 

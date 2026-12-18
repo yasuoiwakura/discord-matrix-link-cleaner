@@ -148,7 +148,7 @@ class DiscordAdapter:
     async def _reply_with_cleaned_links(
         self, message: discord.Message, result: CleanResult
     ) -> None:
-        content = _format_cleaned_links(result.cleaned_urls)
+        content = _format_cleaned_links(result.cleaned_urls, self._config.reply_header)
         await message.reply(
             content,
             mention_author=False,
@@ -189,11 +189,12 @@ class DiscordAdapter:
         )
 
 
-def _format_cleaned_links(urls: Iterable[str]) -> str:
+def _format_cleaned_links(urls: Iterable[str], header: str = "") -> str:
     unique_urls = tuple(urls)
-    heading = "Cleaned YouTube link:" if len(unique_urls) == 1 else "Cleaned YouTube links:"
     body = "\n".join(f"- {url}" for url in unique_urls)
-    return _truncate(f"{heading}\n{body}".rstrip(), MAX_DISCORD_MESSAGE_LENGTH)
+    header = header.strip()
+    text = f"{header}\n{body}" if header else body
+    return _truncate(text.rstrip(), MAX_DISCORD_MESSAGE_LENGTH)
 
 
 def _truncate(value: str, limit: int) -> str:

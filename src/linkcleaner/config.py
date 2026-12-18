@@ -26,6 +26,7 @@ class Action(str, Enum):
 class DiscordConfig:
     token: str = field(repr=False)
     action: Action = Action.REPLY
+    reply_header: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +39,7 @@ class MatrixConfig:
     device_id: str | None = None
     device_name: str = "youtube-cleaner"
     sync_timeout_ms: int = 30_000
+    reply_header: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +80,7 @@ class Settings:
     def from_mapping(cls, env: Mapping[str, str]) -> Settings:
         discord_enabled = _env_bool(env, "DISCORD_ENABLED", False)
         matrix_enabled = _env_bool(env, "MATRIX_ENABLED", False)
+        reply_header = _env_str(env, "REPLY_HEADER")
 
         if not discord_enabled and not matrix_enabled:
             raise ConfigError(
@@ -92,6 +95,7 @@ class Settings:
             discord = DiscordConfig(
                 token=token,
                 action=_env_action(env, "DISCORD_ACTION", Action.REPLY),
+                reply_header=reply_header,
             )
 
         matrix: MatrixConfig | None = None
@@ -137,6 +141,7 @@ class Settings:
                     minimum=1_000,
                     maximum=300_000,
                 ),
+                reply_header=reply_header,
             )
 
         log_level = (_env_str(env, "LOG_LEVEL") or "INFO").upper()

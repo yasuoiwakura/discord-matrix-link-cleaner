@@ -50,9 +50,24 @@ def test_on_message_replies_with_cleaned_link() -> None:
 
     asyncio.run(adapter.on_message(message))  # type: ignore[arg-type]
 
-    assert message.reply_content == "Cleaned YouTube link:\n- https://youtu.be/ABC"
+    assert message.reply_content == "- https://youtu.be/ABC"
+
+
+def test_on_message_uses_custom_reply_header() -> None:
+    adapter = DiscordAdapter(
+        DiscordConfig(token="test-token", reply_header="f*ck tracking 😊"),
+        HealthState({"discord": True}, "test"),
+    )
+    message = FakeMessage("Watch https://youtu.be/ABC?si=tracking")
+
+    asyncio.run(adapter.on_message(message))  # type: ignore[arg-type]
+
+    assert message.reply_content == "f*ck tracking 😊\n- https://youtu.be/ABC"
 
 
 def test_cleaned_link_reply_is_short_and_mention_safe() -> None:
     body = _format_cleaned_links(("https://youtu.be/ABC",))
-    assert body == "Cleaned YouTube link:\n- https://youtu.be/ABC"
+    assert body == "- https://youtu.be/ABC"
+    assert _format_cleaned_links(("https://youtu.be/ABC",), "Heads up") == (
+        "Heads up\n- https://youtu.be/ABC"
+    )
